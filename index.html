@@ -476,6 +476,7 @@ function applySheet(csv){
   const head = rows[0].map(norm), ix = (n) => head.indexOf(n);
   const iC = ix("categorie"), iN = ix("plat"), iP = ix("prix");
   const iD = ix("description"), iV = ix("prixverre"), iA = ix("dispo"), iS = ix("section");
+  const iE = ix("prixetage");
   if (iC < 0 || iN < 0 || iP < 0) return false;
   const by = {};
   for (const r of rows.slice(1)){
@@ -485,6 +486,7 @@ function applySheet(csv){
     const d = { n, p: fmtPrice(r[iP]) };
     if (iD >= 0 && (r[iD] || "").trim()) d.d = r[iD].trim();
     if (iV >= 0) d.v = fmtPrice(r[iV]);
+    if (iE >= 0 && (r[iE] || "").trim()) d.pe = fmtPrice(r[iE]);
     by[k].list.push(d);
   }
   let changed = false; const used = new Set();
@@ -533,12 +535,14 @@ renderTiles();
 $("#info").innerHTML = `<span>${esc(RESTO.adresse)}</span><span>${esc(RESTO.horaires)}</span>`;
 $("#map").href = RESTO.carte;
 const TABLE = (new URLSearchParams(location.search).get("table") || "").replace(/\D/g,"").slice(0,3);
-/* QR de l'étage (?etage=1) : toutes les bières & boissons +500 FC, softs inchangés */
+/* QR de l'étage (?etage=1) : bières & boissons +500 FC (softs inchangés) ; colonne « Prix étage » du Sheet = prix libre qui remplace */
 const ETAGE_ON = (() => { const v = new URLSearchParams(location.search).get("etage"); return v !== null && !/^(0|non|no|false)$/i.test(v); })();
 const ETAGE_PLUS = 500;
-const upPrice = (cat, p) => {
-  if (!ETAGE_ON || norm(cat.id) !== "bieres" || !p) return p;
-  const n = String(p).replace(/\D/g, ""); if (!n) return p;
+const upPrice = (cat, d) => {
+  if (!ETAGE_ON || !d.p) return d.p;
+  if (d.pe) return d.pe;                       /* prix étage saisi dans le Sheet : il remplace le +500 */
+  if (norm(cat.id) !== "bieres") return d.p;
+  const n = String(d.p).replace(/\D/g, ""); if (!n) return d.p;
   return String(+n + ETAGE_PLUS).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
 };
 $("#wa").href = `https://wa.me/${RESTO.whatsapp}?text=` + encodeURIComponent(TABLE ? `Bonjour Karibu, table ${TABLE} : je souhaite passer une commande.` : "Bonjour Karibu, je souhaite passer une commande.");
@@ -588,7 +592,7 @@ function route(keep){
     </li>` : `
     <li class="dish" style="animation-delay:${i*40}ms">
       <div class="n"><b>${esc(d.n)}</b>${d.d ? `<span>${esc(d.d)}</span>` : ""}</div>
-      ${d.p ? `<div class="p">${esc(upPrice(cat, d.p))}<small>FC</small></div>` : ""}
+      ${d.p ? `<div class="p">${esc(upPrice(cat, d))}<small>FC</small></div>` : ""}
     </li>`).join("");
   show("v-list", true, keep);
 }
