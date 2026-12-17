@@ -533,8 +533,17 @@ renderTiles();
 $("#info").innerHTML = `<span>${esc(RESTO.adresse)}</span><span>${esc(RESTO.horaires)}</span>`;
 $("#map").href = RESTO.carte;
 const TABLE = (new URLSearchParams(location.search).get("table") || "").replace(/\D/g,"").slice(0,3);
+/* QR de l'étage (?etage=1) : toutes les bières & boissons +500 FC, softs inchangés */
+const ETAGE_ON = (() => { const v = new URLSearchParams(location.search).get("etage"); return v !== null && !/^(0|non|no|false)$/i.test(v); })();
+const ETAGE_PLUS = 500;
+const upPrice = (cat, p) => {
+  if (!ETAGE_ON || norm(cat.id) !== "bieres" || !p) return p;
+  const n = String(p).replace(/\D/g, ""); if (!n) return p;
+  return String(+n + ETAGE_PLUS).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+};
 $("#wa").href = `https://wa.me/${RESTO.whatsapp}?text=` + encodeURIComponent(TABLE ? `Bonjour Karibu, table ${TABLE} : je souhaite passer une commande.` : "Bonjour Karibu, je souhaite passer une commande.");
 if (TABLE) $("#info").insertAdjacentHTML("afterbegin", `<span class="tbl">Table ${TABLE}</span>`);
+if (ETAGE_ON) $("#info").insertAdjacentHTML("afterbegin", `<span class="tbl">Étage</span>`);
 
 function show(id, deep, keep){
   $("#siteback").hidden = id !== "v-home" || !!TABLE;
@@ -579,7 +588,7 @@ function route(keep){
     </li>` : `
     <li class="dish" style="animation-delay:${i*40}ms">
       <div class="n"><b>${esc(d.n)}</b>${d.d ? `<span>${esc(d.d)}</span>` : ""}</div>
-      ${d.p ? `<div class="p">${esc(d.p)}<small>FC</small></div>` : ""}
+      ${d.p ? `<div class="p">${esc(upPrice(cat, d.p))}<small>FC</small></div>` : ""}
     </li>`).join("");
   show("v-list", true, keep);
 }
